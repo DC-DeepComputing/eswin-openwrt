@@ -1,0 +1,14 @@
+# GPT layout read from HiFive Premier P550 eMMC (U-Boot: mmc part)
+# Device: sdhci@50450000 (eMMC, 116.5 GiB, HS400, 8-bit DDR)
+#
+# Part  Start LBA   End LBA     Name      Type GUID
+# 1     0x00000800  0x001007ff  boot      c12a7328-f81f-11d2-ba4b-00a0c93ec93b (EFI system, ext4 + extlinux)
+# 2     0x00100800  0x009007ff  swap      0657fd6d-a4ab-43c4-84e5-0933c84b4f4f (swap, 4 GiB)
+# 3     0x00900800  0x045007ff  root      0fc63daf-8483-4772-8e79-3d69d8477de4 (Linux, 30 GiB)
+# 4     0x04500800  0x0e8f5fde  userdata  0fc63daf-8483-4772-8e79-3d69d8477de4 (Linux, rest)
+#
+# OpenWrt installation target (dual boot with RockOS):
+#   - extract boot.tar.gz into existing p1 (/boot), keep the original extlinux
+#     entries and add the OpenWrt LABEL alongside them
+#   - write rootfs.ext4 into p3 (or p4 userdata and adjust root= in extlinux.conf)
+#   - do NOT rewrite the GPT or touch the SPI flash bootchain

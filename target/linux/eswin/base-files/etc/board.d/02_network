@@ -1,0 +1,11 @@
+#!/bin/sh
+# HiFive Premier P550: win2030-eth-dwmac exposes eth0 / eth1.
+# eth0 (MAC from ethaddr) -> LAN, eth1 (eth1addr) -> WAN.
+. /lib/functions/uci-defaults.sh
+
+ucidef_set_interfaces_lan_wan "eth0" "eth1"
+
+board_config_update
+board_config_flush
+
+exit 0

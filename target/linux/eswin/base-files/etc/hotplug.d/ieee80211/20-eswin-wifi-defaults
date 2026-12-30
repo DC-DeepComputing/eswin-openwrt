@@ -1,0 +1,34 @@
+#!/bin/sh
+# Runs after 10-wifi-detect generated radioX sections for a newly appeared phy.
+# Only radios with an empty country (freshly generated defaults) are touched,
+# so user-configured radios are never overwritten.
+[ "$ACTION" = "add" ] || exit 0
+[ -f /etc/config/wireless ] || exit 0
+
+. /lib/functions.sh
+
+eswin_wifi_changed=0
+
+eswin_wifi_set_default() {
+	local section="$1"
+	local country
+
+	config_get country "$section" country
+	[ -n "$country" ] && return 0
+
+	uci -q set wireless.$section.country='CN'
+	uci -q set wireless.$section.disabled='0'
+	eswin_wifi_changed=1
+}
+
+config_load wireless
+config_foreach eswin_wifi_set_default wifi-device
+
+if [ "$eswin_wifi_changed" = 1 ]; then
+	uci commit wireless
+	# During early boot netifd may not be running yet; the initial
+	# network reload will pick up the committed config anyway.
+	ubus -S call network reload >/dev/null 2>&1 || true
+fi
+
+exit 0

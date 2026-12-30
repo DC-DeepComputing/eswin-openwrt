@@ -1,0 +1,27 @@
+From: OpenWrt P550 port <openwrt@localhost>
+Subject: wifi: mt76: set PP_FLAG_PAGE_FRAG for kernels that still require it
+
+mt76 2025.11.06 creates the RX page_pool with flags = 0 and then allocates
+buffers with page_pool_alloc_frag().  Kernels >= 6.12 dropped the requirement
+for PP_FLAG_PAGE_FRAG when using the frag helpers, but older kernels (such as
+the ESWIN 6.6.115 vendor kernel) still warn and return NULL unless the flag
+is set, which leaves the RX rings empty and breaks MCU communication.
+
+Set PP_FLAG_PAGE_FRAG when the flag is defined so the driver works on both
+old and new kernels.
+
+---
+--- a/mac80211.c
++++ b/mac80211.c
+@@ -615,7 +615,11 @@
+ {
+ 	struct page_pool_params pp_params = {
+ 		.order = 0,
++#ifdef PP_FLAG_PAGE_FRAG
++		.flags = PP_FLAG_PAGE_FRAG,
++#else
+ 		.flags = 0,
++#endif
+ 		.nid = NUMA_NO_NODE,
+ 		.dev = dev->dma_dev,
+ 	};

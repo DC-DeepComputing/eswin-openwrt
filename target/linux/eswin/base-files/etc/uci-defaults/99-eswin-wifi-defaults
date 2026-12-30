@@ -1,0 +1,34 @@
+#!/bin/sh
+# P550: MT7916 (mt7915e) exposes two radios (2.4G + 5G).  The image-generated
+# /etc/config/wireless (wifi-config / wifi-detect) creates radio0/radio1 with
+# an empty regulatory country and disabled='1'.  Enable both radios with the
+# CN regulatory domain at first boot, so the default APs come up without any
+# manual UCI changes.  Existing non-empty country (user/sysupgrade config) is
+# left untouched.
+
+[ -f /etc/config/wireless ] || exit 0
+
+. /lib/functions.sh
+
+eswin_wifi_changed=0
+
+eswin_wifi_set_default() {
+	local section="$1"
+	local country
+
+	config_get country "$section" country
+	[ -n "$country" ] && return 0
+
+	uci -q set wireless.$section.country='CN'
+	uci -q set wireless.$section.disabled='0'
+	eswin_wifi_changed=1
+}
+
+config_load wireless
+config_foreach eswin_wifi_set_default wifi-device
+
+if [ "$eswin_wifi_changed" = 1 ]; then
+	uci commit wireless
+fi
+
+exit 0

@@ -1,0 +1,7 @@
+# Installed alongside RockOS: boot files go to /openwrt/ on eMMC p1 (boot),
+# rootfs goes to eMMC p4 (userdata). RockOS root (p3) is never touched.
+LABEL OpenWrt
+	MENU LABEL OpenWrt (ESWIN EIC7700 / HiFive Premier P550)
+	LINUX /openwrt/Image
+	FDT /openwrt/eic7700-hifive-premier-p550.dtb
+	APPEND root=/dev/mmcblk0p4 ro rootfstype=ext4 console=ttyS0,115200 cpu_no_boost_1_6ghz

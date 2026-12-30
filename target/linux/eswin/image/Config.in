@@ -1,0 +1,2 @@
+# Boot/root partition sizes are fixed by the existing GPT layout on eMMC:
+#   p1 boot 512MiB (ext4, extlinux), p2 swap 4GiB, p3 root 30GiB, p4 userdata.
