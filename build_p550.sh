@@ -43,7 +43,17 @@ echo "==> [1/6] Preparing ESWIN vendor kernel tree"
 if [ ! -f "$KERNEL/Makefile" ]; then
   echo "    cloning $KERNEL_REPO ($KERNEL_BRANCH)"
   mkdir -p "$BSP"
-  git clone --depth 1 -b "$KERNEL_BRANCH" "$KERNEL_REPO" "$KERNEL"
+  ok=0
+  for attempt in 1 2 3; do
+    rm -rf "$KERNEL"
+    if git clone --depth 1 -b "$KERNEL_BRANCH" "$KERNEL_REPO" "$KERNEL"; then
+      ok=1
+      break
+    fi
+    echo "    clone attempt $attempt failed (network?), retrying..." >&2
+    sleep 5
+  done
+  [ "$ok" = 1 ] || { echo "failed to clone $KERNEL_REPO ($KERNEL_BRANCH)" >&2; exit 1; }
   got="$(git -C "$KERNEL" rev-parse HEAD)"
   echo "    kernel commit: $got"
   if [ "$got" != "$KERNEL_COMMIT" ]; then
