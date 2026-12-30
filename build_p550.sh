@@ -13,11 +13,10 @@
 #   Kernel tree location overridable with ESWIN_BSP=...
 #
 # The ESWIN vendor kernel (EIC7X-2025.12, 6.6.115) is not stored in this
-# repository. On first run the script shallow-clones the EIC7X-2025.12 branch
-# of https://github.com/DC-DeepComputing/DC-linux.git into bsp-src/linux-eswin.
-# The branch head validated for this port is commit da228da (same tree as the
-# EIC7X-2025.12 vendor tarball from eswincomputing/linux-stable). Override the
-# source with ESWIN_KERNEL_REPO / ESWIN_KERNEL_BRANCH if needed.
+# repository. On first run the script shallow-clones the fixed EIC7X-2025.12
+# tag of https://github.com/eswincomputing/linux-stable.git into
+# bsp-src/linux-eswin (tag commit da228da, same tree as the DC-linux branch
+# EIC7X-2025.12). Override with ESWIN_KERNEL_REPO / ESWIN_KERNEL_REF if needed.
 #
 # Safe to re-run: kernel edits are idempotent, .config is regenerated each run.
 set -euo pipefail
@@ -34,30 +33,30 @@ else
 fi
 BSP="${ESWIN_BSP:-$WORK/bsp-src}"
 KERNEL="$BSP/linux-eswin"
-KERNEL_REPO="${ESWIN_KERNEL_REPO:-https://github.com/DC-DeepComputing/DC-linux.git}"
-KERNEL_BRANCH="${ESWIN_KERNEL_BRANCH:-EIC7X-2025.12}"
+KERNEL_REPO="${ESWIN_KERNEL_REPO:-https://github.com/eswincomputing/linux-stable.git}"
+KERNEL_REF="${ESWIN_KERNEL_REF:-EIC7X-2025.12}"
 KERNEL_COMMIT="da228da68a382684b01f6c0717effafcec2bee76"
 TGT="$OW/target/linux/eswin"
 
 echo "==> [1/6] Preparing ESWIN vendor kernel tree"
 if [ ! -f "$KERNEL/Makefile" ]; then
-  echo "    cloning $KERNEL_REPO ($KERNEL_BRANCH)"
+  echo "    cloning $KERNEL_REPO ($KERNEL_REF)"
   mkdir -p "$BSP"
   ok=0
   for attempt in 1 2 3; do
     rm -rf "$KERNEL"
-    if git clone --depth 1 -b "$KERNEL_BRANCH" "$KERNEL_REPO" "$KERNEL"; then
+    if git clone --depth 1 --branch "$KERNEL_REF" "$KERNEL_REPO" "$KERNEL"; then
       ok=1
       break
     fi
     echo "    clone attempt $attempt failed (network?), retrying..." >&2
     sleep 5
   done
-  [ "$ok" = 1 ] || { echo "failed to clone $KERNEL_REPO ($KERNEL_BRANCH)" >&2; exit 1; }
+  [ "$ok" = 1 ] || { echo "failed to clone $KERNEL_REPO ($KERNEL_REF)" >&2; exit 1; }
   got="$(git -C "$KERNEL" rev-parse HEAD)"
   echo "    kernel commit: $got"
   if [ "$got" != "$KERNEL_COMMIT" ]; then
-    echo "    note: $KERNEL_BRANCH head differs from validated commit ${KERNEL_COMMIT:0:12}" >&2
+    echo "    note: $KERNEL_REF resolves to $got, validated commit was ${KERNEL_COMMIT:0:12}" >&2
   fi
 fi
 [ -f "$KERNEL/Makefile" ] || { echo "kernel tree missing" >&2; exit 1; }
