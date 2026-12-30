@@ -6,20 +6,18 @@
 #   1. Script at the root of this repository (the OpenWrt tree itself):
 #        git clone -b openwrt-p550 git@github.com:DC-DeepComputing/eswin-openwrt.git
 #        cd eswin-openwrt && bash build_p550.sh
-#      -> OW=<repo>, BSP=<repo>/bsp-src, DL=<repo>/dl (both git-ignored)
+#      -> OW=<repo>, BSP=<repo>/bsp-src (git-ignored)
 #   2. Legacy workspace layout:
-#        <work>/build_p550.sh, <work>/openwrt, <work>/dl, <work>/bsp-src
-#      -> OW=<work>/openwrt, BSP=<work>/bsp-src, DL=<work>/dl
-#   Overridable with ESWIN_BSP=... / ESWIN_DL=...
+#        <work>/build_p550.sh, <work>/openwrt, <work>/bsp-src
+#      -> OW=<work>/openwrt, BSP=<work>/bsp-src
+#   Kernel tree location overridable with ESWIN_BSP=...
 #
 # The ESWIN vendor kernel (EIC7X-2025.12, 6.6.115) is not stored in this
-# repository. On first run the script downloads the tag archive straight from
-# its original location,
-#   https://github.com/eswincomputing/linux-stable/archive/refs/tags/EIC7X-2025.12.tar.gz
-# verifies its sha256 and extracts it to dl/ + bsp-src/linux-eswin. If the
-# download is unavailable it falls back to cloning the tag over git.
-# A pre-downloaded tarball placed at dl/linux-eswin-EIC7X-2025.12.tar.gz is
-# used as-is (offline builds).
+# repository. On first run the script shallow-clones the EIC7X-2025.12 branch
+# of https://github.com/DC-DeepComputing/DC-linux.git into bsp-src/linux-eswin.
+# The branch head validated for this port is commit da228da (same tree as the
+# EIC7X-2025.12 vendor tarball from eswincomputing/linux-stable). Override the
+# source with ESWIN_KERNEL_REPO / ESWIN_KERNEL_BRANCH if needed.
 #
 # Safe to re-run: kernel edits are idempotent, .config is regenerated each run.
 set -euo pipefail
@@ -36,48 +34,20 @@ else
 fi
 BSP="${ESWIN_BSP:-$WORK/bsp-src}"
 KERNEL="$BSP/linux-eswin"
-DL="${ESWIN_DL:-$WORK/dl}"
-TGZ="$DL/linux-eswin-EIC7X-2025.12.tar.gz"
-KERNEL_TAG="EIC7X-2025.12"
-KERNEL_URL="${ESWIN_KERNEL_URL:-https://github.com/eswincomputing/linux-stable/archive/refs/tags/${KERNEL_TAG}.tar.gz}"
-KERNEL_SHA256="9a254467218c719bf525b6a75456aac4f1099007b5ce0e53ed38c3f2c7de08a3"
+KERNEL_REPO="${ESWIN_KERNEL_REPO:-https://github.com/DC-DeepComputing/DC-linux.git}"
+KERNEL_BRANCH="${ESWIN_KERNEL_BRANCH:-EIC7X-2025.12}"
+KERNEL_COMMIT="da228da68a382684b01f6c0717effafcec2bee76"
 TGT="$OW/target/linux/eswin"
 
 echo "==> [1/6] Preparing ESWIN vendor kernel tree"
 if [ ! -f "$KERNEL/Makefile" ]; then
-  if [ ! -f "$TGZ" ]; then
-    echo "    downloading $KERNEL_URL"
-    mkdir -p "$DL"
-    if command -v curl >/dev/null 2>&1 && \
-       curl -fL --retry 3 --retry-delay 3 --connect-timeout 20 -o "$TGZ.tmp" "$KERNEL_URL"; then
-      if command -v sha256sum >/dev/null 2>&1; then
-        got="$(sha256sum "$TGZ.tmp" | awk '{print $1}')"
-        if [ "$got" = "$KERNEL_SHA256" ]; then
-          echo "    sha256 OK: $got"
-        else
-          echo "    WARNING: sha256 $got differs from recorded $KERNEL_SHA256" >&2
-          echo "             (upstream archive may have been regenerated; continuing)" >&2
-        fi
-      fi
-      mv "$TGZ.tmp" "$TGZ"
-    else
-      rm -f "$TGZ.tmp"
-      echo "    download failed; falling back to git clone of tag $KERNEL_TAG" >&2
-    fi
-  fi
-  if [ -f "$TGZ" ]; then
-    echo "    extracting $TGZ"
-    mkdir -p "$BSP"
-    tar -xzf "$TGZ" -C "$BSP"
-    if [ -d "$BSP/linux-stable-EIC7X-2025.12" ]; then
-      mv "$BSP/linux-stable-EIC7X-2025.12" "$KERNEL"
-    elif [ -d "$BSP/linux-stable" ]; then
-      mv "$BSP/linux-stable" "$KERNEL"
-    fi
-  else
-    echo "    cloning $KERNEL_TAG"
-    git clone --depth=1 -b "$KERNEL_TAG" \
-      https://github.com/eswincomputing/linux-stable.git "$KERNEL"
+  echo "    cloning $KERNEL_REPO ($KERNEL_BRANCH)"
+  mkdir -p "$BSP"
+  git clone --depth 1 -b "$KERNEL_BRANCH" "$KERNEL_REPO" "$KERNEL"
+  got="$(git -C "$KERNEL" rev-parse HEAD)"
+  echo "    kernel commit: $got"
+  if [ "$got" != "$KERNEL_COMMIT" ]; then
+    echo "    note: $KERNEL_BRANCH head differs from validated commit ${KERNEL_COMMIT:0:12}" >&2
   fi
 fi
 [ -f "$KERNEL/Makefile" ] || { echo "kernel tree missing" >&2; exit 1; }
